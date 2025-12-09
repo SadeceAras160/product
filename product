@@ -1,0 +1,290 @@
+local Players = game:GetService("Players")
+local player = Players.LocalPlayer
+local playerGui = player:WaitForChild("PlayerGui")
+local MarketplaceService = game:GetService("MarketplaceService")
+
+-- Main GUI
+local gui = Instance.new("ScreenGui")
+gui.ResetOnSpawn = false
+gui.IgnoreGuiInset = true
+gui.Parent = playerGui
+
+-- Window
+local window = Instance.new("Frame")
+window.Size = UDim2.new(0, 460, 0, 520)
+window.Position = UDim2.new(0.5, -230, 0.5, -260)
+window.BackgroundColor3 = Color3.fromRGB(30,30,30)
+window.BorderSizePixel = 0
+window.Active = true
+window.Draggable = true
+window.Parent = gui
+
+local topbar = Instance.new("Frame")
+topbar.Size = UDim2.new(1, 0, 0, 38)
+topbar.BackgroundColor3 = Color3.fromRGB(22,22,22)
+topbar.BorderSizePixel = 0
+topbar.Parent = window
+
+local title = Instance.new("TextLabel")
+title.Size = UDim2.new(1, -160, 1, 0)
+title.Position = UDim2.new(0, 10, 0, 0)
+title.BackgroundTransparency = 1
+title.Font = Enum.Font.GothamSemibold
+title.TextSize = 17
+title.TextXAlignment = Enum.TextXAlignment.Left
+title.TextColor3 = Color3.fromRGB(255,255,255)
+title.Text = "FutB.Wtf | Made By ArasA"
+title.Parent = topbar
+
+local close = Instance.new("TextButton")
+close.Size = UDim2.new(0, 38, 0, 38)
+close.Position = UDim2.new(1, -38, 0, 0)
+close.BackgroundTransparency = 1
+close.Font = Enum.Font.GothamBold
+close.Text = "X"
+close.TextSize = 20
+close.TextColor3 = Color3.fromRGB(200,200,200)
+close.Parent = topbar
+close.MouseButton1Click:Connect(function()
+    gui:Destroy()
+end)
+
+-- Refresh button
+local refresh = Instance.new("TextButton")
+refresh.Size = UDim2.new(0, 110, 0, 28)
+refresh.Position = UDim2.new(1, -150, 0, 5)
+refresh.BackgroundColor3 = Color3.fromRGB(70,70,80)
+refresh.Font = Enum.Font.GothamBold
+refresh.TextSize = 14
+refresh.TextColor3 = Color3.fromRGB(255,255,255)
+refresh.Text = "Refresh"
+refresh.Parent = topbar
+Instance.new("UICorner", refresh).CornerRadius = UDim.new(0,6)
+
+local scroll = Instance.new("ScrollingFrame")
+scroll.Size = UDim2.new(1, 0, 1, -38)
+scroll.Position = UDim2.new(0, 0, 0, 38)
+scroll.CanvasSize = UDim2.new(0,0,0,0)
+scroll.ScrollBarThickness = 6
+scroll.BackgroundTransparency = 1
+scroll.BorderSizePixel = 0
+scroll.Parent = window
+
+local layout = Instance.new("UIListLayout")
+layout.Padding = UDim.new(0, 10)
+layout.SortOrder = Enum.SortOrder.LayoutOrder
+layout.Parent = scroll
+
+layout.Changed:Connect(function()
+    scroll.CanvasSize = UDim2.new(0,0,0,layout.AbsoluteContentSize.Y + 20)
+end)
+
+-- Helper: safe prompt function
+local function BuyProduct(playerArg, productId)
+    -- Try the recommended API first
+    local ok, err = pcall(function()
+        -- MarketplaceService:PromptProductPurchase exists for developer products
+        MarketplaceService:PromptProductPurchase(playerArg, productId)
+    end)
+    if ok then return true end
+
+    -- If PromptProductPurchase failed (some environments), try SignalPromptProductPurchaseFinished as fallback
+    local fallbackOk = pcall(function()
+        -- try both types of parameters to be safe
+        pcall(function() MarketplaceService:SignalPromptProductPurchaseFinished(playerArg.UserId or playerArg, productId, true) end)
+        pcall(function() MarketplaceService:SignalPromptProductPurchaseFinished(playerArg, productId, true) end)
+    end)
+    if fallbackOk then return true end
+
+    -- If both failed, return false and the error (string)
+    return false, tostring(err)
+end
+
+-- We'll store current product entries so we can clear on refresh
+local function ClearProducts()
+    for _,v in ipairs(scroll:GetChildren()) do
+        if v:IsA("Frame") then v:Destroy() end
+    end
+end
+
+-- Add a single product entry
+local function AddProduct(product)
+    local item = Instance.new("Frame")
+    item.Size = UDim2.new(1, -20, 0, 95)
+    item.Position = UDim2.new(0, 10, 0, 0)
+    item.BackgroundColor3 = Color3.fromRGB(40,40,40)
+    item.BorderSizePixel = 0
+    item.Parent = scroll
+
+    local name = Instance.new("TextLabel")
+    name.Size = UDim2.new(1, -10, 0, 30)
+    name.Position = UDim2.new(0, 5, 0, 5)
+    name.BackgroundTransparency = 1
+    name.Font = Enum.Font.GothamMedium
+    name.TextSize = 16
+    name.TextColor3 = Color3.fromRGB(255,255,255)
+    name.TextXAlignment = Enum.TextXAlignment.Left
+    name.Text = product.Name or "Unknown"
+    name.Parent = item
+
+    local details = Instance.new("TextLabel")
+    details.Size = UDim2.new(1, -10, 0, 20)
+    details.Position = UDim2.new(0, 5, 0, 35)
+    details.BackgroundTransparency = 1
+    details.Font = Enum.Font.Gotham
+    details.TextSize = 13
+    details.TextColor3 = Color3.fromRGB(200,200,200)
+    details.TextXAlignment = Enum.TextXAlignment.Left
+    details.Text = "ID: " .. tostring(product.ProductId)
+    details.Parent = item
+
+    -- COPY BTN
+    local copy = Instance.new("TextButton")
+    copy.Size = UDim2.new(0, 80, 0, 28)
+    copy.Position = UDim2.new(1, -175, 1, -33)
+    copy.BackgroundColor3 = Color3.fromRGB(60,60,60)
+    copy.Font = Enum.Font.Gotham
+    copy.TextSize = 13
+    copy.TextColor3 = Color3.fromRGB(255,255,255)
+    copy.Text = "İtem id Kopyala"
+    copy.Parent = item
+
+    copy.MouseButton1Click:Connect(function()
+        if setclipboard then
+            pcall(setclipboard, tostring(product.ProductId))
+        end
+        copy.Text = "Kopyalandı"
+        task.delay(.7, function() if copy and copy.Parent then copy.Text = "Copy" end end)
+    end)
+
+    -- BUY BTN
+    local buy = Instance.new("TextButton")
+    buy.Size = UDim2.new(0, 80, 0, 28)
+    buy.Position = UDim2.new(1, -90, 1, -33)
+    buy.BackgroundColor3 = Color3.fromRGB(85,155,85)
+    buy.Font = Enum.Font.GothamBold
+    buy.TextSize = 14
+    buy.TextColor3 = Color3.fromRGB(0,0,0)
+    buy.Text = "Buy"
+    buy.Parent = item
+
+    local processing = false
+    buy.MouseButton1Click:Connect(function()
+        if processing then return end
+        processing = true
+        local originalText = buy.Text
+        buy.Text = "Processing..."
+        buy.BackgroundColor3 = Color3.fromRGB(200,200,80)
+
+        task.spawn(function()
+            local ok, err = BuyProduct(player, product.ProductId)
+            task.wait(0.15)
+            if ok then
+                if buy and buy.Parent then
+                    buy.Text = "Done!"
+                    buy.BackgroundColor3 = Color3.fromRGB(60,150,60)
+                end
+            else
+                if buy and buy.Parent then
+                    buy.Text = "Failed"
+                    buy.BackgroundColor3 = Color3.fromRGB(150,50,50)
+                    warn("Buy failed for", product.ProductId, err)
+                end
+            end
+
+            task.delay(1.2, function()
+                if buy and buy.Parent then
+                    buy.Text = originalText
+                    buy.BackgroundColor3 = Color3.fromRGB(85,155,85)
+                end
+                processing = false
+            end)
+        end)
+    end)
+end
+
+-- Populate products (all pages)
+local function PopulateProducts()
+    refresh.Text = "Yenileniyor..."
+    local ok, paginator = pcall(function()
+        return MarketplaceService:GetDeveloperProductsAsync()
+    end)
+    if not ok or not paginator then
+        warn("Could not fetch ")
+        refresh.Text = "Yenile"
+        return
+    end
+
+    ClearProducts()
+
+    -- iterate pages
+    while true do
+        local page = nil
+        local pageOk, pageErr = pcall(function()
+            page = paginator:GetCurrentPage()
+        end)
+        if pageOk and page then
+            for _, prod in ipairs(page) do
+                pcall(function() AddProduct(prod) end)
+            end
+        else
+            warn("Failed to get page: ", tostring(pageErr))
+        end
+
+        if paginator.IsFinished then break end
+
+        local advOk, advErr = pcall(function()
+            paginator:AdvanceToNextPageAsync()
+        end)
+        if not advOk then
+            warn("Could not advance to next page: ", tostring(advErr))
+            break
+        end
+    end
+
+    refresh.Text = "Yenile"
+end
+
+-- Wire refresh button
+refresh.MouseButton1Click:Connect(function()
+    task.spawn(PopulateProducts)
+end)
+
+-- Initial populate
+task.spawn(PopulateProducts)
+
+-- End of script
+
+-- Optimized populateProducts (non-lag version)
+if populateProducts then populateProducts = nil end
+local isRefreshing = false
+
+function populateProducts()
+    if isRefreshing then return end
+    isRefreshing = true
+
+    if productList then productList:ClearAllChildren() end
+
+    local itemsPerBatch = 20
+    local processed = 0
+
+    local pages = MPS:GetDeveloperProductsAsync()
+    while true do
+        local products = pages:GetCurrentPage()
+        for _, info in ipairs(products) do
+            if createProductCard then
+                createProductCard(info)
+            end
+            processed += 1
+
+            if processed % itemsPerBatch == 0 then
+                task.wait() -- prevents frame freeze
+            end
+        end
+        if pages.IsFinished then break end
+        pages:AdvanceToNextPageAsync()
+        task.wait()
+    end
+
+    isRefreshing = false
+end
